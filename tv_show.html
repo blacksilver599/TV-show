@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Favorites Manager — Movies & TV</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+  <meta name="description" content="Manage your favorite movies & TV shows — add, edit, remove, filter, search and infinite scroll." />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #141414;
+      --bg-light: #1c1c1c;
+      --accent: #e50914;
+      --text-light: #fff;
+      --text-muted: #b3b3b3;
+      --font-main: 'Roboto', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-main);
+      background: var(--bg-dark);
+      color: var(--text-light);
+    }
+    header.header {
+      background: var(--bg-light);
+      padding: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #333;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand .logo {
+      background: var(--accent);
+      color: var(--text-light);
+      font-weight: bold;
+      padding: 0.5rem 0.75rem;
+      border-radius: 4px;
+    }
+    .h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    .toolbar { display: flex; gap: 0.5rem; }
+    .search input {
+      padding: 0.5rem;
+      border-radius: 4px;
+      border: none;
+      outline: none;
+    }
+    .btn {
+      background: var(--accent);
+      border: none;
+      color: var(--text-light);
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn.ghost {
+      background: transparent;
+      border: 1px solid var(--accent);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    th, td {
+      padding: 0.75rem;
+      border-bottom: 1px solid #333;
+      text-align: left;
+    }
+    th { color: var(--text-muted); }
+    tr:hover { background: #222; }
+    button { margin-right: 4px; }
+
+    /* Modal */
+    .modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .modal-panel {
+      background: var(--bg-light);
+      padding: 1.5rem;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 400px;
+    }
+    .modal-panel h2 { margin-top: 0; }
+    .input {
+      width: 100%;
+      padding: 0.5rem;
+      margin: 0.25rem 0;
+      border-radius: 4px;
+      border: none;
+    }
+    /* Filter bar */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .filters select, .filters input {
+      padding: 0.5rem;
+      border-radius: 4px;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="container" role="application">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden>FM</div>
+        <div>
+          <h1 class="h1">Favorites Manager</h1>
+          <div style="font-size:12px;color:var(--text-muted)">Movies & TV — CRUD, filter, search, infinite scroll</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="toolbar">
+          <div class="search" role="search" aria-label="Search favorites">
+            <input id="q" placeholder="Search title, director..." aria-label="Search" />
+          </div>
+          <button id="addBtn" class="btn" aria-haspopup="dialog">+ Add</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="filters">
+        <select id="filterType">
+          <option value="">All Types</option>
+          <option value="movie">Movies</option>
+          <option value="tv">TV Shows</option>
+        </select>
+        <input id="filterYear" type="number" placeholder="Year" />
+        <input id="filterDirector" type="text" placeholder="Director" />
+      </div>
+
+      <table id="entriesTable">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Director</th>
+            <th>Budget</th>
+            <th>Location</th>
+            <th>Duration</th>
+            <th>Year/Time</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="entriesBody"></tbody>
+      </table>
+    </main>
+
+    <!-- Modal (Add/Edit) -->
+    <div id="modal" class="modal">
+      <div class="modal-panel">
+        <h2 id="modalTitle">Add Entry</h2>
+        <form id="entryForm">
+          <input class="input" name="title" placeholder="Title" required />
+          <select class="input" name="type" required>
+            <option value="movie">Movie</option>
+            <option value="tv">TV Show</option>
+          </select>
+          <input class="input" name="director" placeholder="Director" required />
+          <input class="input" name="budget" placeholder="Budget" />
+          <input class="input" name="location" placeholder="Location" />
+          <input class="input" name="duration" placeholder="Duration" />
+          <input class="input" name="year" placeholder="Year/Time" />
+          <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+            <button type="button" id="cancelBtn" class="btn ghost">Cancel</button>
+            <button type="submit" class="btn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LS_KEY = 'fm:entries:v2';
+    const BATCH_SIZE = 10;
+    let entries = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    let userRole = 'user'; // change to 'admin' to test admin behavior
+    let editingId = null;
+    let loadedCount = 0;
+
+    const entriesBody = document.getElementById('entriesBody');
+    const entryForm = document.getElementById('entryForm');
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+
+    const filterType = document.getElementById('filterType');
+    const filterYear = document.getElementById('filterYear');
+    const filterDirector = document.getElementById('filterDirector');
+
+    function uid() {
+      return 'id_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function save() {
+      localStorage.setItem(LS_KEY, JSON.stringify(entries));
+    }
+
+    function applyFilters(data) {
+      let filtered = data;
+      if (filterType.value) filtered = filtered.filter(e => e.type === filterType.value);
+      if (filterYear.value) filtered = filtered.filter(e => e.year == filterYear.value);
+      if (filterDirector.value) filtered = filtered.filter(e => e.director.toLowerCase().includes(filterDirector.value.toLowerCase()));
+      return filtered;
+    }
+
+    function renderEntries(reset = false) {
+      if (reset) {
+        entriesBody.innerHTML = '';
+        loadedCount = 0;
+      }
+      const visibleEntries = userRole === 'admin' ? entries : entries.filter(e => e.approved || e.owner === 'me');
+      const filtered = applyFilters(visibleEntries);
+      const nextBatch = filtered.slice(loadedCount, loadedCount + BATCH_SIZE);
+      nextBatch.forEach(e => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.title}</td>
+          <td>${e.type}</td>
+          <td>${e.director}</td>
+          <td>${e.budget}</td>
+          <td>${e.location}</td>
+          <td>${e.duration}</td>
+          <td>${e.year}</td>
+          <td>${e.approved ? 'Approved' : 'Pending'}</td>
+          <td></td>
+        `;
+        const actionsTd = tr.querySelector('td:last-child');
+
+        if (userRole === 'admin' || e.owner === 'me') {
+          const editBtn = document.createElement('button');
+          editBtn.textContent = 'Edit';
+          editBtn.onclick = () => openModal('edit', e.id);
+          actionsTd.appendChild(editBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = () => {
+            entries = entries.filter(x => x.id !== e.id);
+            save();
+            renderEntries(true);
+          };
+          actionsTd.appendChild(delBtn);
+        }
+
+        if (userRole === 'admin' && !e.approved) {
+          const approveBtn = document.createElement('button');
+          approveBtn.textContent = 'Approve';
+          approveBtn.onclick = () => {
+            e.approved = true;
+            save();
+            renderEntries(true);
+          };
+          actionsTd.appendChild(approveBtn);
+        }
+
+        entriesBody.appendChild(tr);
+      });
+      loadedCount += nextBatch.length;
+    }
+
+    function openModal(mode, id) {
+      modal.style.display = 'flex';
+      modalTitle.textContent = mode === 'edit' ? 'Edit Entry' : 'Add Entry';
+      entryForm.reset();
+      editingId = null;
+      if (mode === 'edit') {
+        const entry = entries.find(x => x.id === id);
+        if (!entry) return;
+        editingId = id;
+        Object.keys(entry).forEach(k => {
+          if (entryForm.elements[k]) entryForm.elements[k].value = entry[k];
+        });
+      }
+    }
+
+    function closeModal() {
+      modal.style.display = 'none';
+      editingId = null;
+    }
+
+    entryForm.onsubmit = e => {
+      e.preventDefault();
+      const formData = new FormData(entryForm);
+      const entry = Object.fromEntries(formData.entries());
+      if (editingId) {
+        entries = entries.map(x => x.id === editingId ? {...x, ...entry} : x);
+      } else {
+        entries.unshift({id: uid(), ...entry, owner: 'me', approved: false});
+      }
+      save();
+      closeModal();
+      renderEntries(true);
+    };
+
+    document.getElementById('addBtn').onclick = () => openModal('add');
+    document.getElementById('cancelBtn').onclick = closeModal;
+    window.onclick = e => { if (e.target === modal) closeModal(); };
+
+    window.addEventListener('scroll', () => {
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 50) {
+        renderEntries();
+      }
+    });
+
+    [filterType, filterYear, filterDirector].forEach(el => el.addEventListener('input', () => renderEntries(true)));
+
+    renderEntries(true);
+  </script>
+</body>
+</html>
